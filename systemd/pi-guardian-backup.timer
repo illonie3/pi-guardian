@@ -1,0 +1,11 @@
+[Unit]
+Description=Run pi-guardian remote SQLite backup daily at 03:15
+
+[Timer]
+OnCalendar=*-*-* 03:15:00
+RandomizedDelaySec=300
+Persistent=true
+Unit=pi-guardian-backup.service
+
+[Install]
+WantedBy=timers.target

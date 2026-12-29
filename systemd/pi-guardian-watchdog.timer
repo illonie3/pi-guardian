@@ -1,0 +1,11 @@
+[Unit]
+Description=Run pi-guardian watchdog every 5 minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+AccuracySec=15s
+Unit=pi-guardian-watchdog.service
+
+[Install]
+WantedBy=timers.target

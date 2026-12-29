@@ -191,3 +191,13 @@ config.py
 *.sqlite
 *.sqlite3
 *.bak
+
+# pi-guardian runtime artifacts and personal guides
+*.db.gz
+*.sha256
+backups/
+state/
+*-pedagogique.md
+
+# Keep secret-free package config loader tracked
+!src/pi_guardian/config.py

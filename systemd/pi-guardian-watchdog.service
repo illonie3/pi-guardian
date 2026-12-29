@@ -1,0 +1,14 @@
+[Unit]
+Description=pi-guardian external HTTP/TCP watchdog
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=__USER__
+WorkingDirectory=__INSTALL_DIR__
+Environment=PYTHONPATH=__INSTALL_DIR__/src
+ExecStart=/usr/bin/python3 -m pi_guardian.watchdog --env-file __INSTALL_DIR__/.env
+MemoryMax=64M
+NoNewPrivileges=yes
+PrivateTmp=yes
