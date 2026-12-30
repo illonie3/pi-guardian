@@ -216,12 +216,22 @@ def run_watchdog_cycle(
         previous_state,
         failure_threshold=cfg.failure_threshold,
     )
-    save_state(cfg.state_file, new_state)
 
     if events:
         alert_text = format_alert_message(events)
         alert_title = "Watchdog DOWN" if any(e.event_type == "DOWN" for e in events) else "Watchdog RECOVERY"
-        send_whatsapp_alert(wa_cfg, alert_text, title=alert_title, dry_run=cfg.dry_run)
+        delivered = send_whatsapp_alert(wa_cfg, alert_text, title=alert_title, dry_run=cfg.dry_run)
+        if not delivered:
+            LOGGER.warning("Alert delivery failed; preserving previous status for retry on next cycle.")
+            for ev in events:
+                prev_entry = previous_state.get(ev.target, {})
+                new_state[ev.target]["status"] = str(prev_entry.get("status", "up"))
+                if ev.event_type == "RECOVERY":
+                    new_state[ev.target]["consecutive_failures"] = int(
+                        prev_entry.get("consecutive_failures", cfg.failure_threshold)
+                    )
+
+    save_state(cfg.state_file, new_state)
 
     return results, events
 

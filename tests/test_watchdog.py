@@ -6,13 +6,14 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+import urllib.error
 from unittest.mock import patch
 
 SRC_DIR = Path(__file__).resolve().parents[1] / "src"
 if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
-from pi_guardian.config import WhatsAppConfig  # noqa: E402
+from pi_guardian.config import WatchdogConfig, WhatsAppConfig  # noqa: E402
 from pi_guardian.notifier import sanitize_template_param, send_whatsapp_alert  # noqa: E402
 from pi_guardian.watchdog import (  # noqa: E402
     ProbeResult,
@@ -20,6 +21,7 @@ from pi_guardian.watchdog import (  # noqa: E402
     format_alert_message,
     load_state,
     parse_tcp_target,
+    run_watchdog_cycle,
     save_state,
 )
 
@@ -112,6 +114,53 @@ class TestWatchdogStateMachine(unittest.TestCase):
             params = template_payload["template"]["components"][0]["parameters"]
             self.assertEqual(params[0]["text"], "Watchdog DOWN")
             self.assertEqual(params[1]["text"], "Line 1 | Line 2")
+
+
+    def test_notifier_handles_network_error_without_crashing(self) -> None:
+        cfg = WhatsAppConfig(
+            token="fake-token",
+            phone_number_id="123456",
+            recipient="33600000000",
+        )
+        with patch(
+            "pi_guardian.notifier.urllib.request.urlopen",
+            side_effect=urllib.error.URLError("DNS lookup failed"),
+        ):
+            self.assertFalse(send_whatsapp_alert(cfg, "test message", dry_run=False))
+
+    def test_watchdog_cycle_retries_down_alert_after_delivery_failure(self) -> None:
+        target = "https://service-a.example.com"
+        fail_probe = ProbeResult(target, "http", False, 100, "HTTP 503")
+        with tempfile.TemporaryDirectory() as tmp:
+            state_file = Path(tmp) / "state" / "watchdog_state.json"
+            cfg = WatchdogConfig(
+                http_targets=(target,),
+                tcp_targets=(),
+                failure_threshold=1,
+                state_file=state_file,
+                dry_run=False,
+            )
+            wa_cfg = WhatsAppConfig()
+
+            with (
+                patch("pi_guardian.watchdog.probe_http", return_value=fail_probe),
+                patch("pi_guardian.watchdog.send_whatsapp_alert", return_value=False) as mock_send,
+            ):
+                _, events_1 = run_watchdog_cycle(cfg, wa_cfg)
+                self.assertEqual(len(events_1), 1)
+                self.assertEqual(events_1[0].event_type, "DOWN")
+                self.assertEqual(mock_send.call_count, 1)
+                self.assertEqual(load_state(state_file)[target]["status"], "up")
+
+            with (
+                patch("pi_guardian.watchdog.probe_http", return_value=fail_probe),
+                patch("pi_guardian.watchdog.send_whatsapp_alert", return_value=True) as mock_send,
+            ):
+                _, events_2 = run_watchdog_cycle(cfg, wa_cfg)
+                self.assertEqual(len(events_2), 1)
+                self.assertEqual(events_2[0].event_type, "DOWN")
+                self.assertEqual(mock_send.call_count, 1)
+                self.assertEqual(load_state(state_file)[target]["status"], "down")
 
 
 if __name__ == "__main__":

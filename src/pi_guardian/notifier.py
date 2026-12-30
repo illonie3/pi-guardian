@@ -44,6 +44,8 @@ def _post_graph_payload(cfg: WhatsAppConfig, payload: dict[str, Any], timeout: f
     except urllib.error.HTTPError as exc:
         err_body = exc.read().decode("utf-8", errors="replace")
         return int(exc.code), err_body
+    except (urllib.error.URLError, TimeoutError, OSError) as exc:
+        return 0, f"Network error: {exc}"
 
 
 def send_whatsapp_alert(

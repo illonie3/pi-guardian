@@ -182,7 +182,6 @@ cython_debug/
 
 
 # Local secrets and configuration
-.env
 config.py
 *.key
 
@@ -192,12 +191,11 @@ config.py
 *.sqlite3
 *.bak
 
-# pi-guardian runtime artifacts and personal guides
+# pi-guardian runtime artifacts
 *.db.gz
 *.sha256
 backups/
 state/
-*-pedagogique.md
 
 # Keep secret-free package config loader tracked
 !src/pi_guardian/config.py

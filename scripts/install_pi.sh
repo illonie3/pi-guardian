@@ -19,6 +19,9 @@ if [ ! -f "$REPO_DIR/.env" ]; then
 fi
 
 mkdir -p "$REPO_DIR/backups" "$REPO_DIR/state"
+if [ "$(id -u)" -eq 0 ] && [ -n "${SUDO_USER:-}" ]; then
+  chown "${TARGET_USER}:${TARGET_USER}" "$REPO_DIR/.env" "$REPO_DIR/backups" "$REPO_DIR/state"
+fi
 
 for unit in \
   pi-guardian-watchdog.service \
